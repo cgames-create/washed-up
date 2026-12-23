@@ -129,7 +129,7 @@ const DV=DIRS.length,caveG=new T.BufferGeometry;caveG.setAttribute('position',ne
 const pocketM=new T.Mesh(caveG,new T.ShaderMaterial({side:2,uniforms:{pk:PKU,pb:PBU,pn:PNU,ht:{value:HT},hc:{value:new T.Vector2(HALF,CS)}},vertexShader:'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 w;uniform vec4 pk[${PMAX}],pb[${PMAX}];uniform int pn;uniform highp sampler2D ht;uniform vec2 hc;${NOI}${BLEND}
 float hAt(int x,int z){return texelFetch(ht,ivec2(x,z),0).r;}
 void main(){vec2 g=(w.xz+hc.x)/hc.y;ivec2 i=ivec2(floor(g));vec2 f=fract(g);float A=hAt(i.x,i.y),B=hAt(i.x+1,i.y),C=hAt(i.x,i.y+1),D=hAt(i.x+1,i.y+1),h=f.x+f.y<1.?A+(B-A)*f.x+(C-A)*f.y:D+(C-D)*(1.-f.x)+(B-D)*(1.-f.y);if(w.y>h+.02)discard;
-vec4 q=cave(w);if(q.w<-.09)discard;vec3 n=-normalize(q.xyz);float b=step(.5,fract(w.y*.55+aN(w*.4)*.7)),l=dot(n,normalize(vec3(.6,.72,.35)));vec3 k=mix(${v3(0x9a5426)},${v3(0x6e3720)},b);gl_FragColor=vec4(mix(k*vec3(.42,.38,.55),k,.45*step(.05,l)+.55*step(.4,l)),1.);}`}));pocketM.frustumCulled=false;pocketM.visible=false;S.add(pocketM);
+vec4 q=cave(w);if(q.w<-.09||q.w>.5)discard;vec3 n=-normalize(q.xyz);float b=step(.5,fract(w.y*.55+aN(w*.4)*.7)),l=dot(n,normalize(vec3(.6,.72,.35)));vec3 k=mix(${v3(0x9a5426)},${v3(0x6e3720)},b);gl_FragColor=vec4(mix(k*vec3(.42,.38,.55),k,.45*step(.05,l)+.55*step(.4,l)),1.);}`}));pocketM.frustumCulled=false;S.add(pocketM);
 let freeSlots=[];const stale=new Set; // patches waiting to be redrawn, a few per frame so big blasts never cause a hitch
 function reskin(n=7){for(const q of[...stale].slice(-n)){stale.delete(q);if(q.slot!=null)skin(q)}}
 function skin(q){const near=pockets.filter(o=>apart(q,o)<o.r+q.r*1.9+3),P=caveG.attributes.position,o=q.slot*DV,ax=q.long?q.b.clone().sub(q.p).normalize():V(0,1,0),sx=V().crossVectors(ax,Math.abs(ax.y)<.9?V(0,1,0):V(1,0,0)).normalize(),sy=V().crossVectors(ax,sx),top=q.r*1.9;
@@ -139,7 +139,7 @@ function syncPockets(changed){NET.pk=true;const P=caveG.attributes.position;if(!
 const live=new Set(pockets);for(const q of changed)if(!live.has(q)&&q.slot!=null){P.array.fill(0,q.slot*DV*3,(q.slot+1)*DV*3);P.addUpdateRange(q.slot*DV*3,DV*3);P.needsUpdate=true;freeSlots.push(q.slot);q.slot=null}
 for(const q of pockets)if(q.slot==null)q.slot=freeSlots.pop();for(const q of pockets)if(changed.some(c=>c==q||apart(c,q)<c.r+q.r*1.9+3)){stale.delete(q);stale.add(q)}
 for(const q of changed)if(live.has(q)&&stale.size<30){stale.delete(q);skin(q)}
-pockets.forEach((q,i)=>{PKU.value[i].set(q.p.x,q.p.y,q.p.z,q.r);PBU.value[i].set(q.b.x,q.b.y,q.b.z,0)});PNU.value=pockets.length;pocketM.visible=pockets.length>0}
+pockets.forEach((q,i)=>{PKU.value[i].set(q.p.x,q.p.y,q.p.z,q.r);PBU.value[i].set(q.b.x,q.b.y,q.b.z,0)});PNU.value=pockets.length}
 // a hit on a steep wall, or inside a pocket, takes a ball out of it. Anywhere else gives false, and the ground gets a normal crater
 function scoop(p,r){const deep=ground(p.x,p.z)-p.y;let up=deep;for(let i=0;i<8;i++)up=Math.max(up,ground(p.x+Math.cos(i*.785)*r,p.z+Math.sin(i*.785)*r)-p.y);if(!(deep>r*.6||up>r*1.15))return false;hollow(p,r);return true}
 // the spot the trident stands on cannot be dug, tunneled, crumbled or washed away until somebody takes it
@@ -247,7 +247,7 @@ smg:{n:'SMG',c:0x4db8ff,ammo:32,refill:30,cool:.1,auto:1,push:12,hole:1.5,deep:.
 rpg:{n:'RPG',c:0xffa02e,ammo:3,cool:.3,push:52,rad:7,hole:6,speed:62},
 nade:{n:'Grenade launcher',c:0xb07cff,ammo:5,cool:.167,push:32,rad:8.5,hole:4,fuse:2,near:2.1,stun:.5},
 wave:{n:'Tidal Wave',c:0xffc21f,ammo:1,cool:1,wide:97,tall:21,cross:5},
-prox:{n:'Proximity mine',c:0x45e07a,ammo:3,cool:.233,push:17.5,rad:5,hole:3.2,stun:.75}};
+prox:{n:'Proximity mine',c:0x45e07a,ammo:3,cool:.233,push:34.8,rad:5,hole:3.2,stun:.75}};
 // how often each weapon spawns: shares out of the total, from the Match settings
 const KINDS=['nade','rpg','smg','glove','prox'],SHARE={},MAXWAIT={};let made={};
 // picks the next weapon to spawn. Only so many of a kind can be waiting, and no new mines while too many are set out
