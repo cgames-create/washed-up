@@ -66,7 +66,7 @@ void main(){vec3 v=normalize(d);float h=v.y+.03*aN(v*6.);vec3 c=${v3(0xbdf0ff)};
 // pockets: balls cut out of hillsides, shared by the ground (which leaves them out) and the pocket walls (which fill them in)
 const PMAX=160,PKU={value:Array.from({length:PMAX},()=>new T.Vector4)},PNU={value:0},PBU={value:Array.from({length:PMAX},()=>new T.Vector4)},BLEND='vec4 cave(vec3 p){float d=1e5;vec3 n=vec3(0.,1.,0.);for(int i=0;i<pn;i++){vec3 a=pk[i].xyz,g=pb[i].xyz-a,e=p-a;e-=g*clamp(dot(e,g)/max(dot(g,g),1e-6),0.,1.);float l=length(e),b=l-pk[i].w;if(b>3.)continue;float k=clamp(.8*pk[i].w,.5,2.4),h=clamp(.5+.5*(d-b)/k,0.,1.);d=mix(d,b,h)-k*h*(1.-h);n=mix(n,e/max(l,.001),h);}return vec4(n,d);}';
 function comic(m,land){m.customProgramCacheKey=()=>'comic'+!!land;m.onBeforeCompile=q=>{if(land){q.uniforms.pk=PKU;q.uniforms.pb=PBU;q.uniforms.pn=PNU}if(land)q.vertexShader='attribute float dug,pkt;varying float vDug,vPk;varying vec3 vP;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvDug=dug;vPk=pkt;vP=position;');
-q.fragmentShader=(land?'varying float vDug,vPk;varying vec3 vP;uniform vec4 pk['+PMAX+'],pb['+PMAX+'];uniform int pn;\n'+BLEND+'\n'+NOI+'\n':'')+q.fragmentShader.replace('#include <color_fragment>',land?`if(vPk>0.&&cave(vP).w<0.)discard;float n1=aN(vP*.22),n2=aN(vP*.5+9.);vec3 gr=mix(${v3(0x58c93f)},${v3(0x3fae3a)},step(.55,n1));gr=mix(gr,${v3(0x8be04e)},step(.74,n2));vec3 sa=mix(${v3(0xffe39a)},${v3(0xf5cf78)},step(.6,n2));vec3 A1=mix(sa,gr,step(1.55+.7*n1,vP.y)*(1.-step(vDug,-.45+.3*n2)));
+q.fragmentShader=(land?'varying float vDug,vPk;varying vec3 vP;uniform vec4 pk['+PMAX+'],pb['+PMAX+'];uniform int pn;\n'+BLEND+'\n'+NOI+'\n':'')+q.fragmentShader.replace('#include <color_fragment>',land?`if(vPk>0.&&cave(vP).w<-.05)discard;float n1=aN(vP*.22),n2=aN(vP*.5+9.);vec3 gr=mix(${v3(0x58c93f)},${v3(0x3fae3a)},step(.55,n1));gr=mix(gr,${v3(0x8be04e)},step(.74,n2));vec3 sa=mix(${v3(0xffe39a)},${v3(0xf5cf78)},step(.6,n2));vec3 A1=mix(sa,gr,step(1.55+.7*n1,vP.y)*(1.-step(vDug,-.45+.3*n2)));
 float bnd=step(.5,fract(vP.y*.55+aN(vP*.4)*.7));A1=mix(A1,mix(${v3(0x9a5426)},${v3(0x6e3720)},bnd),step(.25,vDug)*step(.25,vP.y));A1=mix(A1,vec3(1.),step(vP.y,.16+.14*n2)*step(-.75,vP.y));diffuseColor.rgb=A1;`:'#include <color_fragment>').replace('#include <opaque_fragment>',`{vec3 al=max(diffuseColor.rgb,vec3(.004));float li=dot(reflectedLight.directDiffuse,vec3(1.))/dot(al,vec3(1.))/1.34,fw=fwidth(li)+.004,dk=.5*(1.-smoothstep(.40-fw,.40+fw,li))+.5*(1.-smoothstep(.14-fw,.14+fw,li));outgoingLight=mix(al*1.08,al*vec3(.38,.36,.58),dk);}
 #include <opaque_fragment>`)};return m}
 const flatM=c=>comic(new T.MeshLambertMaterial({color:c})),glow=(c,o=1)=>new T.MeshBasicMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o==1});
@@ -126,10 +126,10 @@ function floorAt(x,z,y){const h=ground(x,z);if(!pockets.length)return h;let l=nu
 // the walls: every ball has its own patch of mesh, stretched out until it meets the blended surface
 const DIRS=[],DIDX=[];{const A=24,rows=[];for(let i=0;i<=8;i++)rows.push([0,-Math.PI/2*(1-i/8)]);for(let i=1;i<18;i++)rows.push([i/18,0]);for(let i=0;i<=8;i++)rows.push([1,Math.PI/2*i/8]);rows.forEach(([t,e],k)=>{for(let j=0;j<A;j++){const a=j/A*6.28318;DIRS.push({t,x:Math.cos(a)*Math.cos(e),y:Math.sin(a)*Math.cos(e),z:Math.sin(e)});if(k){const p=(k-1)*A,q=k*A,n=(j+1)%A;DIDX.push(p+j,q+j,p+n,p+n,q+j,q+n)}}})}
 const DV=DIRS.length,caveG=new T.BufferGeometry;caveG.setAttribute('position',new T.BufferAttribute(new Float32Array(PMAX*DV*3),3));{const I=new Uint32Array(PMAX*DIDX.length);for(let s=0;s<PMAX;s++)for(let i=0;i<DIDX.length;i++)I[s*DIDX.length+i]=DIDX[i]+s*DV;caveG.setIndex(new T.BufferAttribute(I,1))}
-const pocketM=new T.Mesh(caveG,new T.ShaderMaterial({side:2,uniforms:{pk:PKU,pb:PBU,pn:PNU,ht:{value:HT},hc:{value:new T.Vector2(HALF,CS)}},vertexShader:'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 w;uniform vec4 pk[${PMAX}],pb[${PMAX}];uniform int pn;uniform highp sampler2D ht;uniform vec2 hc;${NOI}${BLEND}
+const pocketM=new T.Mesh(caveG,new T.ShaderMaterial({side:2,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:4,uniforms:{pk:PKU,pb:PBU,pn:PNU,ht:{value:HT},hc:{value:new T.Vector2(HALF,CS)}},vertexShader:'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 w;uniform vec4 pk[${PMAX}],pb[${PMAX}];uniform int pn;uniform highp sampler2D ht;uniform vec2 hc;${NOI}${BLEND}
 float hAt(int x,int z){return texelFetch(ht,ivec2(x,z),0).r;}
-void main(){vec2 g=(w.xz+hc.x)/hc.y;ivec2 i=ivec2(floor(g));vec2 f=fract(g);float A=hAt(i.x,i.y),B=hAt(i.x+1,i.y),C=hAt(i.x,i.y+1),D=hAt(i.x+1,i.y+1),h=f.x+f.y<1.?A+(B-A)*f.x+(C-A)*f.y:D+(C-D)*(1.-f.x)+(B-D)*(1.-f.y);if(w.y>h+.02)discard;
-vec4 q=cave(w);if(q.w<-.09||q.w>.5)discard;vec3 n=-normalize(q.xyz);float b=step(.5,fract(w.y*.55+aN(w*.4)*.7)),l=dot(n,normalize(vec3(.6,.72,.35)));vec3 k=mix(${v3(0x9a5426)},${v3(0x6e3720)},b);gl_FragColor=vec4(mix(k*vec3(.42,.38,.55),k,.45*step(.05,l)+.55*step(.4,l)),1.);}`}));pocketM.frustumCulled=false;S.add(pocketM);
+void main(){vec2 g=(w.xz+hc.x)/hc.y;ivec2 i=ivec2(floor(g));vec2 f=fract(g);float A=hAt(i.x,i.y),B=hAt(i.x+1,i.y),C=hAt(i.x,i.y+1),D=hAt(i.x+1,i.y+1),h=f.x+f.y<1.?A+(B-A)*f.x+(C-A)*f.y:D+(C-D)*(1.-f.x)+(B-D)*(1.-f.y);if(w.y>h-.005)discard;
+vec4 q=cave(w);if(!(q.w>=-.09&&q.w<=.5))discard;vec3 n=-normalize(q.xyz);float b=step(.5,fract(w.y*.55+aN(w*.4)*.7)),l=dot(n,normalize(vec3(.6,.72,.35)));vec3 k=mix(${v3(0x9a5426)},${v3(0x6e3720)},b);gl_FragColor=vec4(mix(k*vec3(.42,.38,.55),k,.45*step(.05,l)+.55*step(.4,l)),1.);}`}));pocketM.frustumCulled=false;S.add(pocketM);
 let freeSlots=[];const stale=new Set; // patches waiting to be redrawn, a few per frame so big blasts never cause a hitch
 function reskin(n=7){for(const q of[...stale].slice(-n)){stale.delete(q);if(q.slot!=null)skin(q)}}
 function skin(q){const near=pockets.filter(o=>apart(q,o)<o.r+q.r*1.9+3),P=caveG.attributes.position,o=q.slot*DV,ax=q.long?q.b.clone().sub(q.p).normalize():V(0,1,0),sx=V().crossVectors(ax,Math.abs(ax.y)<.9?V(0,1,0):V(1,0,0)).normalize(),sy=V().crossVectors(ax,sx),top=q.r*1.9;
@@ -138,6 +138,7 @@ for(let i=0;i<DV;i++){const d=DIRS[i],dx=sx.x*d.x+sy.x*d.y+ax.x*d.z,dy=sx.y*d.x+
 function syncPockets(changed){NET.pk=true;const P=caveG.attributes.position;if(!changed){stale.clear();P.array.fill(0);P.clearUpdateRanges();P.needsUpdate=true;freeSlots=Array.from({length:PMAX},(_,i)=>PMAX-1-i);pockets.forEach(q=>q.slot=freeSlots.pop());changed=pockets}
 const live=new Set(pockets);for(const q of changed)if(!live.has(q)&&q.slot!=null){P.array.fill(0,q.slot*DV*3,(q.slot+1)*DV*3);P.addUpdateRange(q.slot*DV*3,DV*3);P.needsUpdate=true;freeSlots.push(q.slot);q.slot=null}
 for(const q of pockets)if(q.slot==null)q.slot=freeSlots.pop();for(const q of pockets)if(changed.some(c=>c==q||apart(c,q)<c.r+q.r*1.9+3)){stale.delete(q);stale.add(q)}
+for(const q of changed)if(live.has(q))for(let k=0,n=Math.ceil(q.p.distanceTo(q.b)/2);k<=n;k++)mark(q.p.clone().lerp(q.b,n?k/n:0),q.r);
 for(const q of changed)if(live.has(q)&&stale.size<30){stale.delete(q);skin(q)}
 pockets.forEach((q,i)=>{PKU.value[i].set(q.p.x,q.p.y,q.p.z,q.r);PBU.value[i].set(q.b.x,q.b.y,q.b.z,0)});PNU.value=pockets.length}
 // a hit on a steep wall, or inside a pocket, takes a ball out of it. Anywhere else gives false, and the ground gets a normal crater
@@ -220,6 +221,8 @@ const crate=(p,a,z,up)=>box(p.clone().setY(up?p.y:ground(p.x,p.z)-.1),a,0,0,z,z,
 // which wooden thing is at this point, if any
 const inBox=(b,p,k)=>{if(b.dead||p.y<b.y0-k||p.y>b.y1+k)return false;const x=p.x-b.x,z=p.z-b.z;return Math.abs(x)<b.R+k&&Math.abs(x*b.c-z*b.s)<b.hx+k&&Math.abs(x*b.s+z*b.c)<b.hz+k},solidAt=(p,k=0,l=boxes)=>l.find(b=>inBox(b,p,k));
 function batter(b,n){if(b.dead)return;b.hp-=n;b.jolt=.25;if(b.hp<=0)shatter(b);else ev('jolt',b.i,b.hp);if(b.dead);else{const p=V(b.x,(b.y0+b.y1)/2,b.z);burst(p,4,5,.2,WOOD,.5);snd(p,.15,700,.45,170)}}
+// a head coming up under a house floor breaks it. Online, a friend's game asks the host to do it
+function headBreak(x,b){if(!NET.guest){shatter(b);return true}if(!(b.ask>performance.now())){b.ask=performance.now()+250;NET.up?.send(['h',b.i])}return false}
 function shatter(b){if(b.dead)return;ev('box',b.i);b.dead=1;quiet(()=>crack(b));if(b.wall&&--b.sh.n<b.sh.all*.5)for(const q of boxes)if(q.roof&&!q.floor&&q.sh==b.sh)shatter(q)}
 function crack(b){S.remove(b.m);b.m.geometry.dispose();const p=V(b.x,(b.y0+b.y1)/2,b.z),cols=b.roof&&!b.floor?TIN:WOOD;burst(p,12,9,.3,cols,.8,4);snd(p,.4,1100,.7,130);for(let i=0;i<6&&planks.length<60;i++){const m=new T.Mesh(plankG,flatM(cols[i%cols.length]));m.position.copy(p).add(V((R0()-.5)*2,(R0()-.5)*2,(R0()-.5)*2));m.quaternion.random();S.add(m);planks.push({m,v:rnd(8).add(V(0,6,0)),ax:V().randomDirection(),t:1.2+R0()*.6})}}
 function stepBoxes(dt){for(const b of boxes){if(b.jolt>0){b.jolt-=dt;b.m.position.x=b.x+(b.jolt>0?(R0()-.5)*.2:0);b.m.rotation.z=b.crate?0:(1-b.hp/b.max)*.07}if(b.crate){const p=V(b.x,b.y0-.12,b.z),on=boxes.some(q=>q!=b&&q.crate&&inBox(q,p,.15)),g=ground(b.x,b.z);if(!on&&b.y0>g+.02){const d=Math.min(9*dt,b.y0-g);b.y0-=d;b.y1-=d;b.m.position.y-=d}if(b.y0<-.3&&!NET.guest)shatter(b)}else if(!NET.guest&&b.wall&&ground(b.x,b.z)<b.y0-1.2)shatter(b)}
@@ -247,7 +250,7 @@ smg:{n:'SMG',c:0x4db8ff,ammo:32,refill:30,cool:.1,auto:1,push:12,hole:1.5,deep:.
 rpg:{n:'RPG',c:0xffa02e,ammo:3,cool:.3,push:52,rad:7,hole:6,speed:62},
 nade:{n:'Grenade launcher',c:0xb07cff,ammo:5,cool:.167,push:32,rad:8.5,hole:4,fuse:2,near:2.1,stun:.5},
 wave:{n:'Tidal Wave',c:0xffc21f,ammo:1,cool:1,wide:97,tall:21,cross:5},
-prox:{n:'Proximity mine',c:0x45e07a,ammo:3,cool:.233,push:34.8,rad:5,hole:3.2,stun:.75}};
+prox:{n:'Proximity mine',c:0x45e07a,ammo:3,cool:.233,push:51.5,rad:5,hole:3.2,stun:.75}};
 // how often each weapon spawns: shares out of the total, from the Match settings
 const KINDS=['nade','rpg','smg','glove','prox'],SHARE={},MAXWAIT={};let made={};
 // picks the next weapon to spawn. Only so many of a kind can be waiting, and no new mines while too many are set out
@@ -450,7 +453,9 @@ for(const q of props){if(q.dead)continue;const dx=x.p.x-q.p.x,dz=x.p.z-q.p.z,l=M
 for(const b of boxes){if(b.dead)continue;const X=x.p.x-b.x,Z=x.p.z-b.z;if(Math.abs(X)>b.R||Math.abs(Z)>b.R)continue;const u=X*b.c-Z*b.s,v=X*b.s+Z*b.c,ou=b.hx+.42-Math.abs(u),ov=b.hz+.42-Math.abs(v);if(ou<=0||ov<=0)continue;const y0=x.p.y-x.v.y*dt;if(y0>=b.y1-.5)continue;if(b.roof){if(x.p.y+2.1<=b.y0)continue;
 // under it already? Bump your head. Coming from outside? The edge stops you like a wall
 const px0=X-x.v.x*dt,pz0=Z-x.v.z*dt,under=Math.abs(px0*b.c-pz0*b.s)<b.hx&&Math.abs(px0*b.s+pz0*b.c)<b.hz&&Math.abs(u)<b.hx&&Math.abs(v)<b.hz;
-if(under){if(y0>b.y0-1){x.p.y=b.y1;x.v.y=Math.max(0,x.v.y);continue}x.p.y=b.y0-2.1;x.v.y=Math.min(0,x.v.y);if(x.p.y<floorAt(x.p.x,x.p.z,x.p.y+.5)-.3){x.p.x-=x.v.x*dt;x.p.z-=x.v.z*dt;x.v.x=x.v.z=0}continue}}else if(x.p.y+2<b.y0)continue;
+if(under){if(y0>b.y0-1){x.p.y=b.y1;x.v.y=Math.max(0,x.v.y);continue}if(b.floor&&headBreak(x,b))continue;x.p.y=b.y0-2.1;x.v.y=Math.min(0,x.v.y);if(x.p.y<floorAt(x.p.x,x.p.z,x.p.y+.5)-.3){x.p.x-=x.v.x*dt;x.p.z-=x.v.z*dt;x.v.x=x.v.z=0}continue}
+// jumping up into the rim of a floor from below breaks it too, so a tight hole beside a house can't trap anyone
+if(b.floor&&x.v.y>0&&y0+2.1<=b.y0+.05&&headBreak(x,b))continue}else if(x.p.y+2<b.y0)continue;
 const U=ou<ov,sg=Math.sign(U?u:v)||1,nx=U?b.c*sg:b.s*sg,nz=U?-b.s*sg:b.c*sg,k=U?ou:ov,vn=x.v.x*nx+x.v.z*nz;x.p.x+=nx*k;x.p.z+=nz*k;if(vn<0){if(vn<-17)batter(b,-vn/4);if(!b.dead){x.v.x-=nx*vn;x.v.z-=nz*vn}}}
 for(const q of men)if(q!=x&&(q.o>x.o||q.net||NET.guest)&&alive(q)&&!q.wave){const dx=q.p.x-x.p.x,dz=q.p.z-x.p.z,l=Math.hypot(dx,dz)||.01;if(l<.9&&Math.abs(q.p.y-x.p.y)<1.8){const k=(.9-l)/2/l;x.p.x-=dx*k;x.p.z-=dz*k;if(!q.net&&!NET.guest){q.p.x+=dx*k;q.p.z+=dz*k}}}
 if(pockets.length&&x.v.y>0&&x.p.y+2<ground(x.p.x,x.p.z)&&solid(x.p.x,x.p.y+2,x.p.z)){x.p.y-=x.v.y*dt;x.v.y=0}
@@ -545,7 +550,7 @@ addEventListener('keyup',e=>{delete K[e.code]});addEventListener('blur',()=>{for
 let lt=0,fT=0,fN=0,last=performance.now(),spin=0;
 function frame(dt){if(intro)return direct(dt);if(ending)return directEnd(dt);const x=me();if((click>0||fresh&&has('fire')&&WP[x.gun].auto)&&alive(x)&&x.aim&&x.cool<=0){click=0;fire(x,x.aim)}click-=dt;for(let i=0,n=Math.ceil(dt/.017);i<n;i++)step(dt/n);draw(dt);if((lt-=dt)<0){lt=.2;const c=Math.ceil(clock);$('clock').textContent=`${c/60|0}:${String(c%60).padStart(2,'0')}`;$('clock').className=c<=30?'hot':'';for(const f of feed)f.l-=.2;feed=feed.filter(f=>f.l>0);$('feed').innerHTML=feed.map(f=>`<div>${f.t}</div>`).join('')}}
 // ---- playing with friends. The host's computer runs the match and tells everyone else what happened. Each friend runs only their own movement, so it never lags
-const GUNS=Object.keys(WP),FIELDS=21,VER=2,CAP=10,rd=v=>Math.round(v*100)/100,clean=s=>String(s||'').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,14);
+const GUNS=Object.keys(WP),FIELDS=21,VER=3,CAP=10,rd=v=>Math.round(v*100)/100,clean=s=>String(s||'').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,14);
 const nameOf=o=>NET.names[o]||WHO[o][0],matchKeys=()=>TABS.Match.map(q=>q[0]).filter(Boolean),matchSet=()=>Object.fromEntries(matchKeys().map(k=>[k,SET[k]]));
 const drawTags=()=>{$('tags').innerHTML=WHO.map((w,i)=>`<div style="color:${hex(i)}">${i==my?'':nameOf(i)}</div>`).join('');tagE=[...$('tags').children]};
 // messages everyone sees, worded for whoever is reading
@@ -621,6 +626,7 @@ peer.on('error',e=>{if(up)return;clearTimeout(quitT);peer.destroy();if(e.type=='
 peer.on('connection',c=>{c.seen=performance.now();c.on('data',m=>{c.seen=performance.now();if(Array.isArray(m))fromFriend(c,m)});c.on('close',()=>dropFriend(c));c.on('error',()=>dropFriend(c))})}
 function fromFriend(c,m){const t=m[0],x=c.o?men[c.o]:null;if(t=='hi'){if(c.who)return;if(m[2]!=VER)return c.send(['no','You two have different versions of the game. Both refresh the page and try again.']);if(NET.conns.length>=CAP-1)return c.send(['no','That room is full.']);c.who=clean(m[1])||'Player';NET.conns.push(c);tellRoom();if(started&&!over)joinNow(c);return}
 if(!c.who||!x||x.net!=c)return;if(t=='u'){const[,l,X,Y,Z,vx,vy,vz,a,on,f,fa,fb]=m;if(l!=x.life||!alive(x)||x.wave||!m.slice(1).every(Number.isFinite))return;x.np.set(X,Y,Z);x.nv.set(vx,vy,vz);x.nt=0;x.nf.set(Math.sin(a),0,Math.cos(a));x.on=!!on;flipTo(x,f,fa,fb);if(Y<-.45)ko(x,'sea')}
+else if(t=='h'){const b=boxes.find(q=>q.floor&&!q.dead&&q.i==m[1]);if(b&&alive(x)&&!over&&Math.hypot(x.np.x-b.x,x.np.z-b.z)<b.R+1.5&&x.np.y<b.y0&&x.np.y>b.y0-5)shatter(b)}
 else if(t=='f'){if(m.slice(1,4).every(Number.isFinite))x.req={to:V(m[1],m[2],m[3]),t:.3}}else if(t=='p')x.req={place:1,t:.3};else if(t=='e'&&alive(x)&&!over){const q=swapFor(x);if(q)take(x,q)}}
 // someone arrives in the middle of a match: they take over a bot, or get a new fighter if there are no bots
 function joinNow(c){let x=men.find(q=>q.o&&!q.net);if(!x){if(men.length>=WHO.length)return;x=man(men.length)}c.o=x.o;x.net=c;x.kos=x.outs=0;x.dead=0;x.req=null;if(!HS)landMark();spawn(x);roster();drawTags();list();c.send(goFor(c,true));tell('in',x.o)}
